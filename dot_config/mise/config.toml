@@ -1,0 +1,53 @@
+# Global mise tools: runtimes and fast-moving dev tools (tier 3).
+# System packages live in .chezmoidata/packages.toml; per-host fallbacks land in conf.d/fallbacks.toml.
+# chezmoi runs `mise install` whenever this file changes.
+
+[tools]
+# Runtimes
+python = "latest"
+node = "lts"
+go = "latest"
+ruby = "latest"
+perl = "latest"
+lua = "5.1"
+bun = "latest"
+pnpm = "latest"
+coursier = "latest"
+scala = "latest"
+
+# Go tools
+cheat = "latest"
+dive = "latest"
+gofumpt = "latest"
+grpcurl = "latest"
+kind = "latest"
+kustomize = "latest"
+golangci-lint = "latest"
+
+# Rust tools (prebuilt via cargo-binstall when available)
+cargo-binstall = "latest"
+"cargo:pipe-cli" = "latest"
+"cargo:license-gen-bin" = "latest"
+"cargo:version-manager" = "latest"
+"cargo:starship-jj" = "latest"
+"cargo:tomlq" = "latest"
+"cargo:cargo-expand" = "latest"
+"cargo:cargo-wizard" = "latest"
+"cargo:cargo-generate" = "latest"
+"cargo:cargo-udeps" = "latest"
+"cargo:cargo-audit" = "latest"
+"cargo:cargo-deny" = "latest"
+"cargo:cargo-nextest" = "latest"
+"cargo:cargo-update" = "latest"
+"cargo:bindgen-cli" = "latest"
+"cargo:https://github.com/cross-rs/cross" = "branch:main"
+
+# Python tools
+"pipx:hererocks" = "latest"
+"pipx:jupyterlab" = "latest"
+
+# npm globals
+"npm:@github/copilot" = "latest"
+"npm:@openai/codex" = "latest"
+"npm:@google/gemini-cli" = "latest"
+"npm:opencode-ai" = "latest"

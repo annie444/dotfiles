@@ -1,0 +1,21 @@
+{{- /* Make fish the login shell. Needs root for /etc/shells, so it's skipped without sudo. */ -}}
+{{- if .sudo -}}
+#!/bin/sh
+set -eu
+{{ template "path.sh" }}
+fish=""
+for f in /opt/homebrew/bin/fish /usr/local/bin/fish /usr/bin/fish /bin/fish; do
+  if [ -x "$f" ]; then fish=$f && break; fi
+done
+if [ -z "$fish" ] || ! command -v chsh >/dev/null; then
+  echo "warning: fish or chsh missing; not changing the login shell" >&2
+  exit 0
+fi
+grep -qx "$fish" /etc/shells || echo "$fish" | sudo tee -a /etc/shells >/dev/null
+user=$(id -un)
+case "$(uname -s)" in
+  Darwin) current=$(dscl . -read "/Users/$user" UserShell | awk '{print $2}') ;;
+  *) current=$(getent passwd "$user" | cut -d: -f7) ;;
+esac
+if [ "$current" != "$fish" ]; then chsh -s "$fish"; fi
+{{ end -}}

@@ -1,0 +1,37 @@
+{{- /* Neovim providers from mise runtimes. Re-runs when the mise config changes; `nvim-options -u` in fish refreshes by hand. */ -}}
+#!/bin/sh
+# mise config: {{ include "dot_config/mise/config.toml" | sha256sum }}
+set -eu
+{{ template "path.sh" }}
+if ! command -v mise >/dev/null; then
+  echo "warning: mise isn't installed; skipping Neovim providers" >&2
+  exit 0
+fi
+w() { mise which "$1" 2>/dev/null || true; }
+lua="$HOME/.config/nvim/lua/options.lua"
+mkdir -p "$(dirname "$lua")"
+: >"$lua"
+
+py=$(w python)
+if [ -n "$py" ]; then
+  "$py" -m pip install --quiet --upgrade pynvim
+  echo "vim.g.python3_host_prog = '$py'" >>"$lua"
+fi
+if [ -n "$(w node)" ]; then
+  mise exec -- npm install --global --silent neovim
+  echo "vim.g.node_host_prog = '$(mise exec -- npm root --global)/neovim/bin/cli.js'" >>"$lua"
+fi
+if [ -n "$(w ruby)" ]; then
+  mise exec -- gem install --silent neovim
+  echo "vim.g.ruby_host_prog = '$(w neovim-ruby-host)'" >>"$lua"
+fi
+perl=$(w perl)
+if [ -n "$perl" ]; then
+  mise exec -- sh -c 'command -v cpanm >/dev/null || curl -fsSL https://cpanmin.us | perl - --notest --quiet App::cpanminus'
+  mise exec -- cpanm --notest --quiet Neovim::Ext
+  echo "vim.g.perl_host_prog = '$perl'" >>"$lua"
+fi
+go=$(w go)
+if [ -n "$go" ]; then
+  echo "vim.env.PATH = '$(dirname "$go"):$(mise exec -- go env GOPATH)/bin:' .. vim.env.PATH" >>"$lua"
+fi

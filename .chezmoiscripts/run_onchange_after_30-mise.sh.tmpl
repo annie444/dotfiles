@@ -1,0 +1,19 @@
+{{- /* Tier 3 + fallbacks. Re-runs when the mise config or this host's fallback list changes. */ -}}
+{{- $skipped := list -}}
+{{- range splitList "\n" (includeTemplate "resolve" .) -}}
+{{-   if hasPrefix "skip " . }}{{ $skipped = append $skipped (trimPrefix "skip " .) }}{{ end -}}
+{{- end -}}
+#!/bin/sh
+# mise config: {{ include "dot_config/mise/config.toml" | sha256sum }}
+# fallbacks:   {{ includeTemplate "fallbacks.toml" . | sha256sum }}
+set -eu
+{{ template "path.sh" }}
+if ! command -v mise >/dev/null; then
+  echo "warning: mise isn't installed; skipping mise tools" >&2
+  exit 0
+fi
+echo "==> Installing mise tools"
+mise install --yes || echo "warning: some mise tools failed to install; re-run 'mise install' to retry" >&2
+{{ if $skipped -}}
+printf '\033[2mNo package or fallback on this host, skipped: %s\033[0m\n' {{ join " " $skipped | squote }} >&2
+{{ end -}}

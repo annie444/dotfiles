@@ -1,0 +1,24 @@
+{{- /*
+  Resolve every [tools] entry in .chezmoidata/packages.toml for this host.
+  Prints one line per tool: "pkg <package>", "mise <backend spec>" or "skip <tool>".
+  The rules are documented at the top of packages.toml.
+*/ -}}
+{{- $pm := .pm -}}
+{{- $desktop := .desktop -}}
+{{- $sudo := .sudo -}}
+{{- range $name, $t := .tools -}}
+{{-   $only := get $t "only" | default list -}}
+{{-   $ok := or (not $only) (has $pm $only) (and (eq $pm "el") (has "dnf" $only)) -}}
+{{-   if and (get $t "desktop") (not $desktop) }}{{ $ok = false }}{{ end -}}
+{{-   if $ok -}}
+{{-     $key := $pm -}}
+{{-     if and (eq $pm "el") (not (hasKey $t "el")) }}{{ $key = "dnf" }}{{ end -}}
+{{-     $val := $name -}}
+{{-     if hasKey $t $key }}{{ $val = get $t $key }}{{ end -}}
+{{-     if not $sudo }}{{ $val = false }}{{ end -}}
+{{-     if kindIs "string" $val }}{{ printf "pkg %s\n" $val }}
+{{-     else if hasKey $t "fallback" }}{{ printf "mise %s\n" $t.fallback }}
+{{-     else }}{{ printf "skip %s\n" $name }}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}

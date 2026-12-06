@@ -1,309 +1,235 @@
-#:schema ./../packages.schema.json
-[packages]
+#:schema ../packages.schema.json
+#
+# Everything chezmoi installs, in three tiers:
+#   1. [tools]       system packages (brew / dnf / el / apt / pacman), with a mise fallback where a distro lacks one
+#   2. [installers]  tools that install and update themselves (curl | sh), run once if the command is missing
+#   3. ~/.config/mise/config.toml (dot_config/mise/config.toml)  runtimes and fast-moving tools
+#
+# How a [tools] entry resolves on a package manager (implemented in .chezmoitemplates/resolve):
+#   key missing   -> install the package named like the entry
+#   key = "name"  -> install that package instead
+#   key = false   -> not packaged there: install `fallback` with mise if set, otherwise skip (with a warning)
+#   el            -> RHEL/Rocky/Alma; uses the dnf value unless `el` is set
+#   only = [...]  -> only on these package managers (el counts as dnf)
+#   desktop       -> only on work/personal hosts
+# Hosts without sudo treat every package manager as `false`, so only fallbacks get installed.
 
-crates = [
-  "pipe-cli",
-  "license-gen-bin",
-  "version-manager",
-  "bat",
-  "bottom",
-  "fd-find",
-  "git-delta",
-  "git-cliff",
-  "tree-sitter-cli",
-  "hyperfine",
-  "just",
-  "ripgrep",
-  "starship",
-  "starship-jj",
-  "tomlq",
-  "zoxide",
-  "eza",
-  "sd",
-  "skim",
-  "du-dust",
-  "cargo-expand",
-  "cargo-wizard",
-  "cargo-generate",
-  "cargo-udeps",
-  "cargo-audit",
-  "cargo-deny",
-  "cargo-nextest",
-  "cargo-update",
-  "bindgen-cli",
-  { name = "cross", git = "https://github.com/cross-rs/cross" },
+[tools]
+# --- shells & core utilities -------------------------------------------------
+bash = {}
+zsh = {}
+fish = { fallback = "aqua:fish-shell/fish-shell" }
+curl = {}
+git = {}
+gzip = {}
+rsync = {}
+tree = {}
+xz = {}
+unzip = {}
+wget = { dnf = "wget2" }
+gawk = {}
+parallel = {}
+openssh = { apt = "openssh-client" }
+gnupg = { dnf = "gnupg2" }
+tmux = {}
+neovim = { fallback = "aqua:neovim/neovim" }
+build-essential = { brew = false, dnf = "@development-tools", el = "@development", apt = "build-essential", pacman = "base-devel" }
+uutils-coreutils = { only = ["dnf", "pacman"] }
+sha2 = { only = ["brew", "dnf"] }
+
+# --- CLI tools ---------------------------------------------------------------
+age = { fallback = "aqua:FiloSottile/age" }
+sops = { dnf = false, apt = false, fallback = "aqua:getsops/sops" }
+bat = { fallback = "aqua:sharkdp/bat" }
+bat-extras = { apt = false, el = false }
+bottom = { apt = false, el = false, fallback = "aqua:ClementTsang/bottom" }
+fd = { dnf = "fd-find", apt = "fd-find", fallback = "aqua:sharkdp/fd" }
+git-delta = { el = false, fallback = "aqua:dandavison/delta" }
+git-cliff = { apt = false, el = false, fallback = "aqua:orhun/git-cliff" }
+hyperfine = { el = false, fallback = "aqua:sharkdp/hyperfine" }
+just = { el = false, fallback = "aqua:casey/just" }
+ripgrep = { fallback = "aqua:BurntSushi/ripgrep" }
+starship = { dnf = false, apt = false, fallback = "aqua:starship/starship" }
+zoxide = { el = false, fallback = "aqua:ajeetdsouza/zoxide" }
+eza = { dnf = false, fallback = "aqua:eza-community/eza" }
+sd = { el = false, fallback = "aqua:chmln/sd" }
+skim = { brew = "sk", el = false, fallback = "aqua:skim-rs/skim" }
+dust = { dnf = "du-dust", apt = "du-dust", el = false, fallback = "aqua:bootandy/dust" }
+tree-sitter-cli = { apt = false, el = false, fallback = "aqua:tree-sitter/tree-sitter" }
+lazygit = { apt = false, el = false, fallback = "aqua:jesseduffield/lazygit" }
+gh = { fallback = "aqua:cli/cli" }
+fzf = { fallback = "aqua:junegunn/fzf" }
+jq = { fallback = "aqua:jqlang/jq" }
+direnv = { fallback = "aqua:direnv/direnv" }
+shellcheck = { dnf = "ShellCheck", fallback = "aqua:koalaman/shellcheck" }
+bfs = {}
+btop = { fallback = "aqua:aristocratos/btop" }
+htop = {}
+ncdu = {}
+iftop = {}
+nmap = {}
+mosh = {}
+most = {}
+sshpass = {}
+cloc = {}
+cmatrix = {}
+codespell = {}
+git-extras = {}
+git-lfs = { fallback = "aqua:git-lfs/git-lfs" }
+gitlint = { pacman = false }
+thefuck = {}
+trash-cli = { brew = false }
+unar = { pacman = "unarchiver" }
+asciinema = {}
+imagemagick = { dnf = "ImageMagick" }
+ffmpeg = { el = false }
+ghostscript = {}
+graphviz = {}
+gnuplot = {}
+mkcert = { fallback = "aqua:FiloSottile/mkcert" }
+k2tf = { dnf = false, apt = false, pacman = false, fallback = "aqua:sl1pm4t/k2tf" }
+lua-language-server = { apt = false, el = false, fallback = "aqua:LuaLS/lua-language-server" }
+luarocks = {}
+
+# --- infrastructure ----------------------------------------------------------
+kubectl = { brew = "kubernetes-cli", dnf = "kubernetes-client", el = false, apt = false, fallback = "aqua:kubernetes/kubectl" }
+helm = { el = false, apt = false, fallback = "aqua:helm/helm" }
+vault = { brew = "hashicorp/tap/vault", dnf = false, apt = false, pacman = false, fallback = "aqua:hashicorp/vault" }
+podman = { brew = false }
+podman-compose = { brew = false }
+qemu = { dnf = "qemu", apt = "qemu-system", pacman = "qemu-desktop" }
+libvirt = { apt = "libvirt-daemon-system" }
+virt-manager = { desktop = true }
+x11vnc = { desktop = true }
+flatpak = { brew = false, desktop = true }
+
+# --- languages & build tools (runtimes live in mise) -------------------------
+openjdk = { dnf = "java-latest-openjdk", apt = "default-jdk", pacman = "jdk-openjdk" }
+php = { dnf = "php-cli", apt = "php-cli" }
+composer = {}
+cmake = { fallback = "aqua:Kitware/CMake" }
+ninja = { dnf = "ninja-build", apt = "ninja-build", fallback = "aqua:ninja-build/ninja" }
+pkgconf = {}
+autogen = { pacman = false }
+binutils = {}
+bison = {}
+flex = {}
+re2c = {}
+groff = {}
+texinfo = {}
+patchelf = {}
+patchutils = {}
+subversion = {}
+dpkg = { only = ["brew", "dnf", "pacman"] }
+yasm = { brew = false }
+clang-format = { dnf = "git-clang-format", pacman = "clang" }
+protobuf = { dnf = "protobuf-compiler", apt = "protobuf-compiler", fallback = "aqua:protocolbuffers/protobuf/protoc" }
+protobuf-c = { dnf = "protobuf-c-compiler", apt = "protobuf-c-compiler" }
+
+# --- libraries (headers on Linux) --------------------------------------------
+# Build deps for mise's ruby (compiled from source): openssl, readline, zlib, libyaml, libffi.
+openssl = { brew = "openssl@3", dnf = "openssl-devel", apt = "libssl-dev" }
+readline = { dnf = "readline-devel", apt = "libreadline-dev" }
+zlib = { dnf = "zlib-ng-compat-devel", el = "zlib-devel", apt = "zlib1g-dev" }
+libyaml = { dnf = "libyaml-devel", apt = "libyaml-dev" }
+libffi = { dnf = "libffi-devel", apt = "libffi-dev" }
+libzip = { brew = false, dnf = "libzip-devel", apt = "libzip-dev" }
+oniguruma = { brew = false, dnf = "oniguruma-devel", apt = "libonig-dev" }
+gd = { brew = false, dnf = "gd-devel", apt = "libgd-dev" }
+libcurl = { brew = false, dnf = "libcurl-devel", apt = "libcurl4-openssl-dev", pacman = false }
+libcyaml = { only = ["dnf", "apt"], dnf = "libcyaml-devel", apt = "libcyaml-dev" }
+yaml-cpp = { brew = false, dnf = "yaml-cpp-devel", apt = "libyaml-cpp-dev" }
+protobuf-devel = { only = ["dnf", "apt"], apt = "libprotobuf-dev" }
+protobuf-c-devel = { only = ["dnf", "apt"], apt = "libprotobuf-c-dev" }
+yasm-devel = { only = ["dnf"] }
+harfbuzz = { apt = "libharfbuzz-dev" }
+pango = { apt = "libpango1.0-dev" }
+librsvg = { dnf = "librsvg2", apt = "librsvg2-dev" }
+adwaita-icon-theme = {}
+gsettings-desktop-schemas = {}
+gobject-introspection = {}
+webp = { dnf = "libwebp-tools", pacman = "libwebp-utils" }
+libheif = { apt = "libheif-dev" }
+libass = { apt = "libass-dev" }
+libfido2 = { apt = "libfido2-dev" }
+libpq = { apt = "libpq-dev", pacman = "postgresql-libs" }
+libvncserver = { apt = "libvncserver-dev" }
+libxcrypt = { apt = "libcrypt-dev" }
+libsoup = { dnf = "libsoup3", apt = "libsoup-3.0-dev", pacman = "libsoup3" }
+notcurses = { apt = "libnotcurses-dev" }
+isl = { apt = "libisl-dev", pacman = "libisl" }
+mpfr = { apt = "libmpfr-dev" }
+pmix = { apt = "libpmix-dev", pacman = "openpmix" }
+openblas = { apt = "libopenblas-dev" }
+armadillo = { apt = "libarmadillo-dev", pacman = false }
+hdf5 = { apt = "libhdf5-dev" }
+gsl = { apt = "libgsl-dev" }
+dlib = { apt = "libdlib-dev", pacman = false }
+boost-mpi = { dnf = "boost-mpich", apt = "libboost-mpi-dev", pacman = "boost" }
+qt = { dnf = "qt6-qtbase-devel", apt = "qt6-base-dev", pacman = "qt6-base" }
+vtk = { apt = "libvtk9-dev" }
+opencv = { apt = "libopencv-dev" }
+cryptography = { dnf = "python3-cryptography", apt = "python3-cryptography", pacman = "python-cryptography" }
+py3cairo = { dnf = "python3-cairo-devel", apt = "python3-cairo-dev", pacman = "python-cairo" }
+ettercap = { apt = "ettercap-text-only" }
+
+# --- Fedora-only extras ------------------------------------------------------
+podman-tui = { only = ["dnf"] }
+podman-bootc = { only = ["dnf"] }
+podman-machine = { only = ["dnf"] }
+libvirt-daemon-qemu = { only = ["dnf"] }
+libvirt-daemon-driver-qemu = { only = ["dnf"] }
+
+[brew]
+taps = ["browsh-org/browsh", "hashicorp/tap"]
+# macOS-only formulae (cross-platform tools go in [tools]).
+formulae = [
+  "amber",
+  "bandwhich",
+  "beautysh",
+  "bib-tool",
+  "browsh-org/browsh/browsh",
+  "buf",
+  "coreutils",
+  "deja-gnu",
+  "dooit",
+  "fzy",
+  "gnu-getopt",
+  "gnu-tar",
+  "gstreamer",
+  "gtk+3",
+  "gtk4",
+  "iproute2mac",
+  "languagetool",
+  "libiconv",
+  "libvirt-python",
+  "m-cli",
+  "makepkg",
+  "marksman",
+  "mas",
+  "mupdf-tools",
+  "open-mpi",
+  "openvino",
+  "ov",
+  "pygobject3",
+  "pyqt",
+  "sampler",
+  "sphinx-doc",
+  "sqlfluff",
+  "suite-sparse",
+  "superlu",
+  "taplo",
+  "terminal-notifier",
+  "tfk8s",
+  "tlrc",
+  "vte3",
+  "wakeonlan",
+  "watch",
+  "wireguard-go",
 ]
-
-gopkgs = [
-  "github.com/cheat/cheat/cmd/cheat@latest",
-  "github.com/wagoodman/dive@latest",
-  "mvdan.cc/gofumpt@latest",
-  "github.com/fullstorydev/grpcurl/cmd/grpcurl@latest",
-  "sigs.k8s.io/kind@latest",
-  "sigs.k8s.io/kustomize/kustomize/v5@latest",
-  "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest",
-]
-
-scripts = [
-  "https://deno.land/install.sh",
-  "https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3",
-  "https://astral.sh/uv/install.sh",
-  "https://get.pnpm.io/install.sh",
-  "https://bun.com/install",
-  "https://claude.ai/install.sh",
-]
-
-python = ["hererocks"]
-
-python_scripts = []
-
-node = ["@github/copilot", "@openai/codex", "@google/gemini-cli"]
-
-bun = ["opencode-ai"]
-
-[[packages.asdf]]
-name = "bat-extras"
-cmd = "batgrep"
-
-[[packages.asdf]]
-name = "coursier"
-cmd = "coursier"
-
-[[packages.asdf]]
-name = "perl"
-cmd = "perl"
-
-[[packages.asdf]]
-name = "k2tf"
-cmd = "k2tf"
-
-[[packages.asdf]]
-name = "lua-language-server"
-cmd = "lua-language-server"
-
-[[packages.asdf]]
-name = "mkcert"
-cmd = "mkcert"
-
-[[packages.asdf]]
-name = "scala"
-cmd = "scala"
-
-[[packages.asdf]]
-name = "vault"
-cmd = "vault"
-
-[[packages.asdf]]
-name = "kubectl"
-cmd = "kubectl"
-
-[[packages.asdf]]
-name = "golang"
-cmd = "go"
-
-[[packages.asdf]]
-name = "nodejs"
-cmd = "node"
-
-[[packages.asdf]]
-name = "python"
-cmd = "python"
-
-[[packages.asdf]]
-name = "lua"
-cmd = "lua"
-version = "latest:5.1"
-
-[packages.rpm]
-
-repos = ["https://cli.github.com/packages/rpm/gh-cli.repo"]
-coprs = ["atim/lazygit"]
-
-rpms = [
-  "1password",
-  "1password-cli",
-  "ruby",
-  "neovim",
-  "python3-neovim",
-  "lazygit",
-  "gh",
-  "tree-sitter-cli",
-  "tmux",
-  "ShellCheck",
-  "php",
-  "composer",
-  "ninja",
-  "jq",
-  "imagemagick",
-  "fzf",
-  "ffmpeg",
-  "direnv",
-  "cmake",
-  "protobuf",
-  "protobuf-c",
-  "protobuf-c-compiler",
-  "protobuf-c-devel",
-  "protobuf-compiler",
-  "protobuf-devel",
-  "bfs",
-  "age",
-  "libzip",
-  "libzip-devel",
-  "oniguruma",
-  "oniguruma-devel",
-  "gd",
-  "gd-devel",
-  "libcurl-devel",
-  "re2c",
-  "yasm",
-  "yasm-devel",
-  "libyaml-devel",
-  "libcyaml-devel",
-  "yaml-cpp-devel",
-  "xz",
-  "harfbuzz",
-  "pango",
-  "librsvg2",
-  "adwaita-icon-theme",
-  "pkgconf",
-  "libwebp",
-  "libwebp-tools",
-  "isl",
-  "mpfr",
-  "pmix",
-  "openblas",
-  "armadillo",
-  "asciinema",
-  "autogen",
-  "bash",
-  "binutils",
-  "bison",
-  "boost-mpich",
-  "btop",
-  "python3-cryptography",
-  "hdf5",
-  "git-clang-format",
-  "cloc",
-  "cmatrix",
-  "codespell",
-  "uutils-coreutils",
-  "java-latest-openjdk",
-  "curl",
-  "dlib",
-  "dpkg",
-  "gsettings-desktop-schemas",
-  "ettercap",
-  "libass",
-  "fish",
-  "flex",
-  "gawk",
-  "ripgrep",
-  "ghostscript",
-  "git-extras",
-  "git-lfs",
-  "gitlint",
-  "gnupg2",
-  "qt",
-  "gnuplot",
-  "gobject-introspection",
-  "graphviz",
-  "groff",
-  "gsl",
-  "libsoup",
-  "python3-cairo-devel",
-  "gzip",
-  "htop",
-  "iftop",
-  "libheif",
-  "jupyterlab",
-  "libffi",
-  "libfido2",
-  "libpq",
-  "libvirt",
-  "libvncserver",
-  "libxcrypt",
-  "luarocks",
-  "mosh",
-  "most",
-  "ncdu",
-  "nmap",
-  "notcurses",
-  "vtk",
-  "opencv",
-  "openssh",
-  "parallel",
-  "patchelf",
-  "patchutils",
-  "php",
-  "podman",
-  "podman-tui",
-  "podman-bootc",
-  "podman-compose",
-  "podman-machine",
-  "podman-tests",
-  "qemu",
-  "libvirt-daemon-driver-qemu",
-  "libvirt-daemon-qemu",
-  "rsync",
-  "sha2",
-  "sshpass",
-  "subversion",
-  "texinfo",
-  "thefuck",
-  "trash-cli",
-  "tree",
-  "unar",
-  "virt-manager",
-  "wget2",
-  "x11vnc",
-  "zsh",
-  "git",
-]
-
-[packages.linux]
-
-fonts = [
-  "Meslo",
-  "Mononoki",
-  "FiraCode",
-  "FiraMono",
-  "Iosevka",
-  "Ubuntu",
-  "Hack",
-  "UbuntuMono",
-  "Inconsolata",
-  "EnvyCodeR",
-  "MartianMono",
-  "Terminus",
-  "JetBrainsMono",
-  "FantasqueSansMono",
-]
-
-flatpaks = [
-  "com.google.Chrome",
-  "org.kde.okteta",
-  "org.inkscape.Inkscape",
-  "org.fontforge.FontForge",
-  "arduino-ide-bin",
-  "net.ankiweb.Anki",
-  "com.nextcloud.desktopclient.nextcloud",
-  "tech.feliciano.pocket-casts",
-  "com.getpostman.Postman",
-  "org.qbittorrent.qBittorrent",
-  "com.spotify.Client",
-  "org.videolan.VLC",
-  "us.zoom.Zoom",
-  "org.libreoffice.LibreOffice",
-  "com.slack.Slack",
-]
-
-[packages.macos]
-
-taps = ["browsh-org/browsh", "homebrew/bundle", "jeffreywildman/virt-manager"]
-
+# Desktop hosts only.
 casks = [
   "wezterm@nightly",
-  "1password",
   "arduino-ide",
   "balenaetcher",
   "breaktimer",
@@ -332,6 +258,7 @@ casks = [
   "hex-fiend",
   "inkscape",
   "libreoffice",
+  "macfuse",
   "mullvad-vpn",
   "nextcloud",
   "obsidian",
@@ -349,206 +276,100 @@ casks = [
   "vlc",
   "xquartz",
   "zoom",
-  "macfuse",
+]
+# Desktop hosts only; needs an App Store sign-in.
+mas = [
+  { name = "1Password for Safari", id = 1569813296 },
+  { name = "PiPifier", id = 1160374471 },
+  { name = "1Blocker - Ad Blocker", id = 1365531024 },
+  { name = "Super Agent for Safari", id = 1568262835 },
+  { name = "Keynote: Design Presentations", id = 361285480 },
+  { name = "Numbers: Make Spreadsheets", id = 361304891 },
+  { name = "Pages: Create Documents", id = 361309726 },
+  { name = "Amphetamine", id = 937984704 },
+  { name = "Logic Pro", id = 634148309 },
+  { name = "Final Cut Pro", id = 424389933 },
+  { name = "Compressor", id = 424390742 },
+  { name = "Magnet", id = 441258766 },
 ]
 
-brews = [
-  "ov",
-  "asdf",
-  "ruby",
-  "openjdk",
-  "neovim",
-  "lazygit",
-  "gh",
-  "tree-sitter",
-  "tmux",
-  "shellcheck",
-  "php",
-  "composer",
-  "ninja",
-  "jq",
-  "imagemagick",
-  "fzf",
-  "ffmpeg",
-  "direnv",
-  "cmake",
-  "buf",
-  "bfs",
-  "age",
-  "re2c",
-  "libiconv",
-  "xz",
-  "harfbuzz",
-  "pango",
-  "librsvg",
-  "adwaita-icon-theme",
-  "pkgconf",
-  "amber",
-  "webp",
-  "isl",
-  "mpfr",
-  "pmix",
-  "open-mpi",
-  "openblas",
-  "armadillo",
-  "asciinema",
-  "asdf",
-  "autogen",
-  "bandwhich",
-  "bash",
-  "beautysh",
-  "bib-tool",
-  "binutils",
-  "bison",
-  "boost-mpi",
-  "btop",
-  "suite-sparse",
-  "cryptography",
-  "hdf5",
-  "clang-format",
-  "cloc",
-  "cmatrix",
-  "codespell",
-  "coreutils",
-  "openjdk",
-  "curl",
-  "deja-gnu",
-  "dlib",
-  "dooit",
-  "gnu-tar",
-  "dpkg",
-  "gsettings-desktop-schemas",
-  "gtk+3",
-  "ettercap",
-  "libass",
-  "fish",
-  "flex",
-  "fzy",
-  "gawk",
-  "ghostscript",
-  "git-extras",
-  "git-lfs",
-  "gitlint",
-  "gnu-getopt",
-  "gnupg",
-  "qt",
-  "gnuplot",
-  "gobject-introspection",
-  "graphviz",
-  "groff",
-  "gsl",
-  "gtk4",
-  "libsoup",
-  "php",
-  "py3cairo",
-  "pygobject3",
-  "gstreamer",
-  "gzip",
-  "htop",
-  "iftop",
-  "libheif",
-  "iproute2mac",
-  "jupyterlab",
-  "languagetool",
-  "libffi",
-  "libfido2",
-  "libpq",
-  "libvirt",
-  "libvirt-python",
-  "libvncserver",
-  "libxcrypt",
-  "luarocks",
-  "m-cli",
-  "makepkg",
-  "marksman",
-  "mas",
-  "mosh",
-  "most",
-  "mupdf-tools",
-  "ncdu",
-  "nmap",
-  "notcurses",
-  "openvino",
-  "pyqt",
-  "vtk",
-  "opencv",
-  "openssh",
-  "parallel",
-  "patchelf",
-  "patchutils",
-  "qemu",
-  "rsync",
-  "sampler",
-  "sha2",
-  "sphinx-doc",
-  "sqlfluff",
-  "sshpass",
-  "subversion",
-  "superlu",
-  "taplo",
-  "terminal-notifier",
-  "texinfo",
-  "tfk8s",
-  "thefuck",
-  "tlrc",
-  "tree",
-  "unar",
-  "vte3",
-  "virt-manager",
-  "wakeonlan",
-  "watch",
-  "wget",
-  "wireguard-go",
-  "x11vnc",
-  "zlib",
-  "zsh",
-  "browsh-org/browsh/browsh",
+[dnf]
+# Fedora also gets openh264, RPM Fusion and Terra (see the packages script).
+repos = ["https://cli.github.com/packages/rpm/gh-cli.repo"]
+coprs = ["atim/lazygit"]
+
+[el]
+# RHEL family also gets EPEL + CRB.
+repos = ["https://cli.github.com/packages/rpm/gh-cli.repo"]
+coprs = []
+
+[apt]
+repos = []
+
+[pacman]
+# Installed with paru when it's available.
+aur = []
+
+[flatpak]
+# Linux desktop hosts only.
+apps = [
+  "com.google.Chrome",
+  "org.kde.okteta",
+  "org.inkscape.Inkscape",
+  "org.fontforge.FontForge",
+  "cc.arduino.IDE2",
+  "net.ankiweb.Anki",
+  "com.nextcloud.desktopclient.nextcloud",
+  "au.com.shiftyjelly.pocketcasts",
+  "com.getpostman.Postman",
+  "org.qbittorrent.qBittorrent",
+  "com.spotify.Client",
+  "org.videolan.VLC",
+  "us.zoom.Zoom",
+  "org.libreoffice.LibreOffice",
+  "com.slack.Slack",
 ]
 
-[[packages.macos.mas]]
-name = "1Password for Safari"
-id = 1_569_813_296
+[fonts]
+# Nerd Fonts for Linux desktop hosts (macOS uses the font casks above).
+version = "v3.5.1"
+nerd = [
+  "Meslo",
+  "Mononoki",
+  "FiraCode",
+  "FiraMono",
+  "Iosevka",
+  "Ubuntu",
+  "Hack",
+  "UbuntuMono",
+  "Inconsolata",
+  "EnvyCodeR",
+  "MartianMono",
+  "Terminus",
+  "JetBrainsMono",
+  "FantasqueSansMono",
+]
 
-[[packages.macos.mas]]
-name = "PiPifier"
-id = 1_160_374_471
+# Keyed by the command each installer provides; skipped when that command already exists.
+[installers.mise]
+url = "https://mise.run"
 
-[[packages.macos.mas]]
-name = "1Blocker - Ad Blocker"
-id = 1_365_531_024
+[installers.rustup]
+url = "https://sh.rustup.rs"
+args = "-y --no-modify-path --default-toolchain stable --profile default -c rust-src -c clippy -c rust-analyzer -c rust-docs -c rustfmt"
 
-[[packages.macos.mas]]
-name = "Super Agent for Safari"
-id = 1_568_262_835
+[installers.uv]
+url = "https://astral.sh/uv/install.sh"
+args = "--no-modify-path"
 
-[[packages.macos.mas]]
-name = "Keynote: Design Presentations"
-id = 361_285_480
+[installers.atuin]
+url = "https://github.com/atuinsh/atuin/releases/latest/download/atuin-installer.sh"
+args = "--no-modify-path"
 
-[[packages.macos.mas]]
-name = "Numbers: Make Spreadsheets"
-id = 361_304_891
+[installers.deno]
+url = "https://deno.land/install.sh"
+args = "-y --no-modify-path"
 
-[[packages.macos.mas]]
-name = "Pages: Create Documents"
-id = 361_309_726
-
-[[packages.macos.mas]]
-name = "Amphetamine"
-id = 937_984_704
-
-[[packages.macos.mas]]
-name = "Logic Pro"
-id = 634_148_309
-
-[[packages.macos.mas]]
-name = "Final Cut Pro"
-id = 424_389_933
-
-[[packages.macos.mas]]
-name = "Compressor"
-id = 424_390_742
-
-[[packages.macos.mas]]
-name = "Magnet"
-id = 441_258_766
+[installers.claude]
+url = "https://claude.ai/install.sh"
+shell = "bash"

@@ -1,0 +1,16 @@
+{{- /* Tier 2: tools that install and update themselves. Each runs only if its command is missing. */ -}}
+#!/bin/sh
+set -eu
+{{ template "path.sh" }}
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+{{ range $cmd, $i := .installers }}
+if ! command -v {{ $cmd }} >/dev/null 2>&1; then
+  echo "==> Installing {{ $cmd }}"
+  if curl --proto '=https' --tlsv1.2 -fsSL {{ $i.url | squote }} -o "$tmp"; then
+    {{ get $i "shell" | default "sh" }} "$tmp" {{ get $i "args" }} || echo "warning: {{ $cmd }} installer failed" >&2
+  else
+    echo "warning: couldn't download the {{ $cmd }} installer" >&2
+  fi
+fi
+{{- end }}
