@@ -83,6 +83,10 @@
 [includeIf "hasconfig:remote.*.url:https://git.neoscluster.ipac.caltech.edu/**"]
     path = identity-work.inc
 
+# Clone GitHub repos over HTTPS (no keys needed on a fresh machine), push over SSH.
+[url "git@github.com:"]
+    pushInsteadOf = https://github.com/
+
 [push]
     autoSetupRemote = true
     followTags = true
