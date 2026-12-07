@@ -256,6 +256,7 @@ Found while building and testing. Each one changes what the plan above says.
   - `.chezmoiignore` gets `.config/nvim/lua/options.lua`.
   - fish-dots sets `fisher_path=~/.local/share/fisher`.
   - fish-dots vendors the Dracula theme, because fish only loads themes from `~/.config/fish/themes`.
+- **deno moved to mise.** Its installer needs `unzip`, which bare no-sudo hosts may lack; mise unpacks the zip itself. (bun and pnpm had already moved.)
 - **Newer Homebrew requires `brew trust --tap`** for third-party taps; the packages script trusts each tap before `brew bundle`.
 - **`.chezmoi.toml.tmpl` reads `osRelease` fields with `get`.** Fedora has no `ID_LIKE`, and chezmoi errors on missing keys.
 - **Prompt keys match the stored data keys** (`githubemail`, `fullname`). They didn't before, so every `chezmoi init` asked again.

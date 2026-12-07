@@ -365,10 +365,6 @@ args = "--no-modify-path"
 url = "https://github.com/atuinsh/atuin/releases/latest/download/atuin-installer.sh"
 args = "--no-modify-path"
 
-[installers.deno]
-url = "https://deno.land/install.sh"
-args = "-y --no-modify-path"
-
 [installers.claude]
 url = "https://claude.ai/install.sh"
 shell = "bash"
