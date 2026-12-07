@@ -3,7 +3,8 @@
 {{- if eq .chezmoi.os "darwin" -}}
 {{-   $pm = "brew" -}}
 {{- else if eq .chezmoi.os "linux" -}}
-{{-   $ids := splitList " " (printf "%s %s" (.chezmoi.osRelease.id | default "") (.chezmoi.osRelease.idLike | default "")) -}}
+{{-   $osr := get .chezmoi "osRelease" | default dict -}}
+{{-   $ids := splitList " " (printf "%s %s" (get $osr "id") (get $osr "idLike")) -}}
 {{-   if eq (index $ids 0) "fedora" -}}{{ $pm = "dnf" -}}
 {{-   else if or (has "rhel" $ids) (has "centos" $ids) (has "rocky" $ids) (has "almalinux" $ids) -}}{{ $pm = "el" -}}
 {{-   else if or (has "debian" $ids) (has "ubuntu" $ids) -}}{{ $pm = "apt" -}}
@@ -11,7 +12,7 @@
 {{-   end -}}
 {{- end -}}
 {{- if not $pm -}}
-{{-   fail (printf "unsupported OS/distro: %s %s (supported: macOS, Fedora, RHEL family, Debian/Ubuntu, Arch)" .chezmoi.os (.chezmoi.osRelease.id | default "")) -}}
+{{-   fail (printf "unsupported OS/distro: %s %s (supported: macOS, Fedora, RHEL family, Debian/Ubuntu, Arch)" .chezmoi.os (get (get .chezmoi "osRelease" | default dict) "id")) -}}
 {{- end -}}
 
 {{- $email := promptStringOnce . "githubemail" "GitHub email" -}}

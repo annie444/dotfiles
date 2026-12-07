@@ -8,7 +8,7 @@
 {{- $sudo := .sudo -}}
 {{- range $name, $t := .tools -}}
 {{-   $only := get $t "only" | default list -}}
-{{-   $ok := or (not $only) (has $pm $only) (and (eq $pm "el") (has "dnf" $only)) -}}
+{{-   $ok := or (not $only) (has $pm $only) -}}
 {{-   if and (get $t "desktop") (not $desktop) }}{{ $ok = false }}{{ end -}}
 {{-   if $ok -}}
 {{-     $key := $pm -}}

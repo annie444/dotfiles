@@ -352,7 +352,7 @@
             }
           ],
           "default": null,
-          "description": "Only install on these package managers (el counts as dnf).",
+          "description": "Only install on these package managers (el is separate from dnf).",
           "title": "only"
         },
         "desktop": {

@@ -30,6 +30,13 @@ try_install() {
 
 {{ if eq .pm "brew" -}}
 say "Installing Homebrew packages"
+# Newer Homebrew skips third-party taps until they're trusted.
+if [ -z "${DRY_RUN:-}" ]; then
+{{- range $section.taps }}
+  brew tap {{ . | squote }}
+  if brew trust --help >/dev/null 2>&1; then brew trust --tap {{ . | squote }}; fi
+{{- end }}
+fi
 bundle="brew bundle --no-upgrade --file=-"
 if [ -n "${DRY_RUN:-}" ]; then bundle="cat"; fi # dry run: just print the Brewfile
 $bundle <<'EOF' || failed="$failed (see brew bundle output)"

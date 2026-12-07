@@ -6,7 +6,8 @@
 # Args: <pm: brew|dnf|el|apt|pacman> <desktop: true|false> <sudo: true|false>
 
 key="$HOME/key.txt"
-[ -s "$key" ] && exit 0
+# chezmoi's built-in age refuses identity files other users can read.
+if [ -s "$key" ]; then chmod 600 "$key" 2>/dev/null; exit 0; fi
 
 set -eu
 

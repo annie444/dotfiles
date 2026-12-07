@@ -10,7 +10,7 @@
 #   key = "name"  -> install that package instead
 #   key = false   -> not packaged there: install `fallback` with mise if set, otherwise skip (with a warning)
 #   el            -> RHEL/Rocky/Alma; uses the dnf value unless `el` is set
-#   only = [...]  -> only on these package managers (el counts as dnf)
+#   only = [...]  -> only on these package managers (listed literally: el is separate from dnf)
 #   desktop       -> only on work/personal hosts
 # Hosts without sudo treat every package manager as `false`, so only fallbacks get installed.
 
@@ -24,7 +24,7 @@ git = {}
 gzip = {}
 rsync = {}
 tree = {}
-xz = {}
+xz = { apt = "xz-utils" }
 unzip = {}
 wget = { dnf = "wget2" }
 gawk = {}
@@ -45,22 +45,22 @@ bat-extras = { apt = false, el = false }
 bottom = { apt = false, el = false, fallback = "aqua:ClementTsang/bottom" }
 fd = { dnf = "fd-find", apt = "fd-find", fallback = "aqua:sharkdp/fd" }
 git-delta = { el = false, fallback = "aqua:dandavison/delta" }
-git-cliff = { apt = false, el = false, fallback = "aqua:orhun/git-cliff" }
+git-cliff = { dnf = false, apt = false, fallback = "aqua:orhun/git-cliff" }
 hyperfine = { el = false, fallback = "aqua:sharkdp/hyperfine" }
 just = { el = false, fallback = "aqua:casey/just" }
 ripgrep = { fallback = "aqua:BurntSushi/ripgrep" }
 starship = { dnf = false, apt = false, fallback = "aqua:starship/starship" }
 zoxide = { el = false, fallback = "aqua:ajeetdsouza/zoxide" }
 eza = { dnf = false, fallback = "aqua:eza-community/eza" }
-sd = { el = false, fallback = "aqua:chmln/sd" }
-skim = { brew = "sk", el = false, fallback = "aqua:skim-rs/skim" }
+sd = { dnf = false, fallback = "aqua:chmln/sd" }
+skim = { brew = "sk", dnf = false, el = false, apt = false, fallback = "aqua:skim-rs/skim" }
 dust = { dnf = "du-dust", apt = "du-dust", el = false, fallback = "aqua:bootandy/dust" }
 tree-sitter-cli = { apt = false, el = false, fallback = "aqua:tree-sitter/tree-sitter" }
 lazygit = { apt = false, el = false, fallback = "aqua:jesseduffield/lazygit" }
-gh = { fallback = "aqua:cli/cli" }
+gh = { pacman = "github-cli", fallback = "aqua:cli/cli" }
 fzf = { fallback = "aqua:junegunn/fzf" }
 jq = { fallback = "aqua:jqlang/jq" }
-direnv = { fallback = "aqua:direnv/direnv" }
+direnv = { el = false, fallback = "aqua:direnv/direnv" }
 shellcheck = { dnf = "ShellCheck", fallback = "aqua:koalaman/shellcheck" }
 bfs = {}
 btop = { fallback = "aqua:aristocratos/btop" }
@@ -72,11 +72,11 @@ mosh = {}
 most = {}
 sshpass = {}
 cloc = {}
-cmatrix = {}
+cmatrix = { el = false }
 codespell = {}
-git-extras = {}
+git-extras = { pacman = false }
 git-lfs = { fallback = "aqua:git-lfs/git-lfs" }
-gitlint = { pacman = false }
+gitlint = { el = false, pacman = false }
 thefuck = {}
 trash-cli = { brew = false }
 unar = { pacman = "unarchiver" }
@@ -86,18 +86,18 @@ ffmpeg = { el = false }
 ghostscript = {}
 graphviz = {}
 gnuplot = {}
-mkcert = { fallback = "aqua:FiloSottile/mkcert" }
+mkcert = { el = false, fallback = "aqua:FiloSottile/mkcert" }
 k2tf = { dnf = false, apt = false, pacman = false, fallback = "aqua:sl1pm4t/k2tf" }
 lua-language-server = { apt = false, el = false, fallback = "aqua:LuaLS/lua-language-server" }
 luarocks = {}
 
 # --- infrastructure ----------------------------------------------------------
-kubectl = { brew = "kubernetes-cli", dnf = "kubernetes-client", el = false, apt = false, fallback = "aqua:kubernetes/kubectl" }
+kubectl = { brew = "kubernetes-cli", dnf = false, apt = false, pacman = "kubectl", fallback = "aqua:kubernetes/kubectl" }
 helm = { el = false, apt = false, fallback = "aqua:helm/helm" }
 vault = { brew = "hashicorp/tap/vault", dnf = false, apt = false, pacman = false, fallback = "aqua:hashicorp/vault" }
 podman = { brew = false }
 podman-compose = { brew = false }
-qemu = { dnf = "qemu", apt = "qemu-system", pacman = "qemu-desktop" }
+qemu = { dnf = "qemu", el = "qemu-kvm", apt = "qemu-system", pacman = "qemu-desktop" }
 libvirt = { apt = "libvirt-daemon-system" }
 virt-manager = { desktop = true }
 x11vnc = { desktop = true }
@@ -110,7 +110,7 @@ composer = {}
 cmake = { fallback = "aqua:Kitware/CMake" }
 ninja = { dnf = "ninja-build", apt = "ninja-build", fallback = "aqua:ninja-build/ninja" }
 pkgconf = {}
-autogen = { pacman = false }
+autogen = { el = false, pacman = false }
 binutils = {}
 bison = {}
 flex = {}
@@ -155,8 +155,8 @@ libfido2 = { apt = "libfido2-dev" }
 libpq = { apt = "libpq-dev", pacman = "postgresql-libs" }
 libvncserver = { apt = "libvncserver-dev" }
 libxcrypt = { apt = "libcrypt-dev" }
-libsoup = { dnf = "libsoup3", apt = "libsoup-3.0-dev", pacman = "libsoup3" }
-notcurses = { apt = "libnotcurses-dev" }
+libsoup = { dnf = "libsoup3", el = false, apt = "libsoup-3.0-dev", pacman = "libsoup3" }
+notcurses = { apt = false }
 isl = { apt = "libisl-dev", pacman = "libisl" }
 mpfr = { apt = "libmpfr-dev" }
 pmix = { apt = "libpmix-dev", pacman = "openpmix" }
@@ -164,18 +164,17 @@ openblas = { apt = "libopenblas-dev" }
 armadillo = { apt = "libarmadillo-dev", pacman = false }
 hdf5 = { apt = "libhdf5-dev" }
 gsl = { apt = "libgsl-dev" }
-dlib = { apt = "libdlib-dev", pacman = false }
+dlib = { dnf = false, apt = "libdlib-dev", pacman = false }
 boost-mpi = { dnf = "boost-mpich", apt = "libboost-mpi-dev", pacman = "boost" }
 qt = { dnf = "qt6-qtbase-devel", apt = "qt6-base-dev", pacman = "qt6-base" }
 vtk = { apt = "libvtk9-dev" }
 opencv = { apt = "libopencv-dev" }
 cryptography = { dnf = "python3-cryptography", apt = "python3-cryptography", pacman = "python-cryptography" }
 py3cairo = { dnf = "python3-cairo-devel", apt = "python3-cairo-dev", pacman = "python-cairo" }
-ettercap = { apt = "ettercap-text-only" }
+ettercap = { el = false, apt = "ettercap-text-only" }
 
 # --- Fedora-only extras ------------------------------------------------------
 podman-tui = { only = ["dnf"] }
-podman-bootc = { only = ["dnf"] }
 podman-machine = { only = ["dnf"] }
 libvirt-daemon-qemu = { only = ["dnf"] }
 libvirt-daemon-driver-qemu = { only = ["dnf"] }
@@ -270,7 +269,7 @@ casks = [
   "slack",
   "spotify",
   "steam",
-  "tigervnc-viewer",
+  "tigervnc",
   "tor-browser",
   "transmit",
   "vlc",
@@ -320,7 +319,7 @@ apps = [
   "cc.arduino.IDE2",
   "net.ankiweb.Anki",
   "com.nextcloud.desktopclient.nextcloud",
-  "au.com.shiftyjelly.pocketcasts",
+  "tech.feliciano.pocket-casts",
   "com.getpostman.Postman",
   "org.qbittorrent.qBittorrent",
   "com.spotify.Client",

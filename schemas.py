@@ -46,7 +46,7 @@ class Tool(BaseModel):
     only: Optional[List[PackageManager]] = Field(
         default=None,
         title="only",
-        description="Only install on these package managers (el counts as dnf).",
+        description="Only install on these package managers (el is separate from dnf).",
     )
     desktop: bool = Field(
         default=False,
