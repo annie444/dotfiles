@@ -40,7 +40,7 @@ cargo-binstall = "latest"
 "cargo:cargo-nextest" = "latest"
 "cargo:cargo-update" = "latest"
 "cargo:bindgen-cli" = "latest"
-"cargo:https://github.com/cross-rs/cross" = "branch:main"
+"cargo:https://github.com/cross-rs/cross" = { version = "branch:main", crate = "cross" }
 
 # Python tools
 "pipx:hererocks" = "latest"

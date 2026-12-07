@@ -18,20 +18,20 @@ if [ -n "$py" ]; then
   echo "vim.g.python3_host_prog = '$py'" >>"$lua"
 fi
 if [ -n "$(w node)" ]; then
-  mise exec -- npm install --global --silent neovim
-  echo "vim.g.node_host_prog = '$(mise exec -- npm root --global)/neovim/bin/cli.js'" >>"$lua"
+  mise exec node -- npm install --global --silent neovim
+  echo "vim.g.node_host_prog = '$(mise exec node -- npm root --global)/neovim/bin/cli.js'" >>"$lua"
 fi
 if [ -n "$(w ruby)" ]; then
-  mise exec -- gem install --silent neovim
+  mise exec ruby -- gem install --silent neovim
   echo "vim.g.ruby_host_prog = '$(w neovim-ruby-host)'" >>"$lua"
 fi
 perl=$(w perl)
 if [ -n "$perl" ]; then
-  mise exec -- sh -c 'command -v cpanm >/dev/null || curl -fsSL https://cpanmin.us | perl - --notest --quiet App::cpanminus'
-  mise exec -- cpanm --notest --quiet Neovim::Ext
+  mise exec perl -- sh -c 'command -v cpanm >/dev/null || curl -fsSL https://cpanmin.us | perl - --notest --quiet App::cpanminus'
+  mise exec perl -- cpanm --notest --quiet Neovim::Ext
   echo "vim.g.perl_host_prog = '$perl'" >>"$lua"
 fi
 go=$(w go)
 if [ -n "$go" ]; then
-  echo "vim.env.PATH = '$(dirname "$go"):$(mise exec -- go env GOPATH)/bin:' .. vim.env.PATH" >>"$lua"
+  echo "vim.env.PATH = '$(dirname "$go"):$(mise exec go -- go env GOPATH)/bin:' .. vim.env.PATH" >>"$lua"
 fi
