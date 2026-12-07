@@ -1,0 +1,20 @@
+{{- /* Nerd Fonts on Linux desktops (macOS gets font casks). Re-runs when the font list or version changes. */ -}}
+{{- if and (eq .chezmoi.os "linux") .desktop -}}
+#!/bin/sh
+set -eu
+dir="$HOME/.local/share/fonts"
+mkdir -p "$dir"
+for font in{{ range .fonts.nerd }} {{ . }}{{ end }}; do
+  [ -d "$dir/$font" ] && continue
+  echo "==> Installing $font Nerd Font"
+  tmp="$dir/.$font.tmp"
+  rm -rf "$tmp" && mkdir -p "$tmp"
+  if curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/download/{{ .fonts.version }}/$font.tar.xz" | tar -xJf - -C "$tmp"; then
+    mv "$tmp" "$dir/$font"
+  else
+    rm -rf "$tmp"
+    echo "warning: couldn't install $font" >&2
+  fi
+done
+if command -v fc-cache >/dev/null; then fc-cache -f "$dir"; fi
+{{ end -}}

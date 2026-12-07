@@ -12,173 +12,151 @@ import json
 import os
 
 import rich_click as click
-from typing import List, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, Field
 from pydantic.config import ConfigDict
 
 
-class AsdfPkgs(BaseModel):
-    """The asdf plugins to configure."""
+PackageManager = Literal["brew", "dnf", "el", "apt", "pacman"]
+PkgName = Optional[Union[str, Literal[False]]]
 
-    model_config = ConfigDict(title="asdf_packages")
 
-    name: str = Field(
-        title="asdf_plugin_name",
-        description="The name of the asdf plugin.",
-    )
-    cmd: str = Field(
-        title="installed_command",
-        description="The command that is installed by the plugin. (e.g., the asdf plugin _bat-extras_ installs the `batgrep` command.)",
-    )
-    version: Optional[str] = Field(
-        title="asdf_plugin_version",
-        description="The version of the plugin to install. If not specified, the latest version will be installed.",
+def _pm_field(pm: str) -> Any:
+    return Field(
         default=None,
+        title=f"{pm}_package",
+        description=f"Package name on {pm}, or false if {pm} doesn't package it (then `fallback` is used). Defaults to the entry name.",
     )
 
 
-class RpmPkgs(BaseModel):
-    """RPM packages and repos to install on RPM based linux distributions."""
+class Tool(BaseModel):
+    """A tool installed by the system package manager (tier 1)."""
 
-    model_config = ConfigDict(title="rpm_packages_and_repos")
+    model_config = ConfigDict(title="tool", extra="forbid")
 
-    repos: List[str] = Field(
-        title="rpm_repositories",
-        description="List of RPM repositories to add. (e.g., https://download.docker.com/linux/centos/docker-ce.repo)",
-    )
-    coprs: List[str] = Field(
-        title="copr_repositories",
-        description="List of COPR repositories to add. (e.g., atim/lazygit)",
-    )
-    rpms: List[str] = Field(
-        title="rpm_packages",
-        description="List of RPM packages to install. (e.g., docker-ce, lazygit, etc.)",
-    )
-
-
-class LinuxPkgs(BaseModel):
-    """Packages to install on any Linux distribution."""
-
-    model_config = ConfigDict(title="linux_packages")
-
-    fonts: List[str] = Field(
-        title="fonts",
-        description="List of fonts to install. These will be downloaded from https://www.nerdfonts.com/.",
-    )
-    flatpaks: List[str] = Field(
-        title="flatpaks",
-        description="List of Flatpak packages to install. These will be installed via the official flatpak repo (not distro specific repos).",
-    )
-
-
-class MasPkgs(BaseModel):
-    """macOS App Store Apps to install via mas."""
-
-    model_config = ConfigDict(title="macos_app")
-
-    name: str = Field(
-        title="app_name",
-        description="The official name of the app. You can find this by running `mas search <app name>`.",
-    )
-    id: int = Field(
-        title="app_id",
-        description="The official App Store ID of the app. You can find this by running `mas search <app name>`.",
-    )
-
-
-class MacosPkgs(BaseModel):
-    """Homebrew Packages and Taps and App Store apps to install on macOS."""
-
-    model_config = ConfigDict(title="macos_packages")
-
-    taps: List[str] = Field(
-        title="homebrew_taps",
-        description="List of Homebrew taps to add.",
-    )
-    casks: List[str] = Field(
-        title="homebrew_casks",
-        description="List of Homebrew casks to install.",
-    )
-    brews: List[str] = Field(
-        title="homebrew_packages",
-        description="List of Homebrew packages to install.",
-    )
-    mas: List[MasPkgs] = Field(
-        title="macos_apps",
-        description="List of macOS App Store apps to install via mas.",
-    )
-
-
-class Crate(BaseModel):
-    """A Rust crate to install."""
-
-    model_config = ConfigDict(title="rust_crate")
-
-    name: str = Field(
-        title="crate_name",
-        description="The name of the Rust crate to install.",
-    )
-    git: Optional[str] = Field(
-        title="git_repository",
-        description="The Git repository URL of the crate. If specified, this will be used instead of the crate from crates.io.",
+    brew: PkgName = _pm_field("brew")
+    dnf: PkgName = _pm_field("dnf")
+    el: PkgName = Field(
         default=None,
+        title="el_package",
+        description="Package name on RHEL/Rocky/Alma, or false. Defaults to the dnf value.",
+    )
+    apt: PkgName = _pm_field("apt")
+    pacman: PkgName = _pm_field("pacman")
+    only: Optional[List[PackageManager]] = Field(
+        default=None,
+        title="only",
+        description="Only install on these package managers (el is separate from dnf).",
+    )
+    desktop: bool = Field(
+        default=False,
+        title="desktop_only",
+        description="Only install on desktop hosts (hosttype work or personal).",
+    )
+    fallback: Optional[str] = Field(
+        default=None,
+        title="mise_fallback",
+        description="mise backend spec (e.g. aqua:getsops/sops) used where a package manager is false, and on hosts without sudo.",
     )
 
 
-class Pkgs(BaseModel):
-    """The root object for the packages schema."""
+class MasApp(BaseModel):
+    """A Mac App Store app installed with mas."""
 
-    model_config = ConfigDict(title="pkgs")
+    model_config = ConfigDict(title="mas_app", extra="forbid")
 
-    crates: List[str | Crate] = Field(
-        title="rust_crates",
-        description="List of rust crates from https://crates.io to install.",
-    )
-    gopkgs: List[str] = Field(
-        title="go_packages",
-        description="List of Go packages to install.",
-    )
-    python: List[str] = Field(
-        title="python_packages",
-        description="List of Python packages to install. These will be installed via uv tools.",
-    )
-    scripts: List[str] = Field(
-        title="scripts",
-        description="List of shell scripts to run.",
-    )
-    python_scripts: List[str] = Field(
-        title="python_scripts",
-        description="List of Python scripts to run.",
-    )
-    asdf: List[AsdfPkgs] = Field(
-        title="asdf_plugins",
-        description="List of asdf plugins to install.",
-    )
-    rpm: RpmPkgs
-    linux: LinuxPkgs
-    macos: MacosPkgs
-    node: List[str] = Field(
-        title="node_packages",
-        description="List of Node.js packages to install globally via pnpm.",
-    )
-    bun: List[str] = Field(
-        title="bun_packages",
-        description="List of Bun packages to install globally via bun.",
-    )
+    name: str = Field(title="app_name", description="The app's name (see `mas search`).")
+    id: int = Field(title="app_id", description="The app's App Store ID (see `mas search`).")
+
+
+class Brew(BaseModel):
+    """Homebrew extras. Cross-platform tools go in [tools]."""
+
+    model_config = ConfigDict(title="brew", extra="forbid")
+
+    taps: List[str] = Field(default=[], title="taps", description="Homebrew taps.")
+    formulae: List[str] = Field(default=[], title="formulae", description="macOS-only formulae.")
+    casks: List[str] = Field(default=[], title="casks", description="Casks (desktop hosts only).")
+    mas: List[MasApp] = Field(default=[], title="mas_apps", description="App Store apps (desktop hosts only).")
+
+
+class Rpm(BaseModel):
+    """Extra repositories for dnf (Fedora) or el (RHEL family)."""
+
+    model_config = ConfigDict(title="rpm_repos", extra="forbid")
+
+    repos: List[str] = Field(default=[], title="repo_files", description="URLs of .repo files to add.")
+    coprs: List[str] = Field(default=[], title="coprs", description="COPR repositories to enable (e.g. atim/lazygit).")
+
+
+class AptRepo(BaseModel):
+    """An extra apt repository."""
+
+    model_config = ConfigDict(title="apt_repo", extra="forbid")
+
+    name: str = Field(title="name", description="Used for the keyring and sources.list.d file names.")
+    url: str = Field(title="url", description="Repository URL.")
+    key: str = Field(title="key", description="Signing key URL (.asc = armored, anything else = binary).")
+    suite: str = Field(default="stable", title="suite")
+    components: str = Field(default="main", title="components")
+
+
+class Apt(BaseModel):
+    model_config = ConfigDict(title="apt", extra="forbid")
+
+    repos: List[AptRepo] = Field(default=[], title="repos")
+
+
+class Pacman(BaseModel):
+    model_config = ConfigDict(title="pacman", extra="forbid")
+
+    aur: List[str] = Field(default=[], title="aur", description="AUR packages, installed with paru when available.")
+
+
+class Flatpak(BaseModel):
+    model_config = ConfigDict(title="flatpak", extra="forbid")
+
+    apps: List[str] = Field(default=[], title="apps", description="Flathub app IDs (Linux desktop hosts only).")
+
+
+class Fonts(BaseModel):
+    model_config = ConfigDict(title="fonts", extra="forbid")
+
+    version: str = Field(title="nerd_fonts_version", description="Nerd Fonts release tag (e.g. v3.5.1).")
+    nerd: List[str] = Field(default=[], title="nerd_fonts", description="Nerd Font archive names (Linux desktop hosts only).")
+
+
+class Installer(BaseModel):
+    """A self-installing tool (tier 2), keyed by the command it provides."""
+
+    model_config = ConfigDict(title="installer", extra="forbid")
+
+    url: str = Field(title="url", description="Installer script URL.")
+    args: Optional[str] = Field(default=None, title="args", description="Arguments passed to the installer.")
+    shell: Optional[str] = Field(default=None, title="shell", description="Shell to run it with (default sh).")
 
 
 class Packages(BaseModel):
-    """The list of packages to be installed by chezmoi."""
+    """Everything chezmoi installs (.chezmoidata/packages.toml)."""
 
     model_config = ConfigDict(
         title="packages",
+        extra="forbid",
         json_schema_extra={
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "https://raw.githubusercontent.com/annie444/dotfiles/main/packages.schema.json",
         },
     )
 
-    packages: Pkgs
+    tools: Dict[str, Tool] = Field(title="tools", description="System packages, one entry per tool.")
+    brew: Brew = Brew()
+    dnf: Rpm = Rpm()
+    el: Rpm = Rpm()
+    apt: Apt = Apt()
+    pacman: Pacman = Pacman()
+    flatpak: Flatpak = Flatpak()
+    fonts: Fonts
+    installers: Dict[str, Installer] = Field(default={}, title="installers")
 
 
 class Files(object):

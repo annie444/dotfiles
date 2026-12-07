@@ -1,0 +1,126 @@
+{{- /* Tier 1: system packages. Re-runs whenever the rendered package list changes. Empty (skipped) without sudo. */ -}}
+{{- if .sudo -}}
+{{- $pkgs := list -}}
+{{- range splitList "\n" (includeTemplate "resolve" .) -}}
+{{-   if hasPrefix "pkg " . }}{{ $pkgs = append $pkgs (trimPrefix "pkg " .) }}{{ end -}}
+{{- end -}}
+{{- $section := index . .pm | default dict -}}
+#!/bin/sh
+set -eu
+{{ template "path.sh" }}
+say() { printf '\033[1;35m==> %s\033[0m\n' "$*" >&2; }
+failed=""
+
+# try_install <install-cmd> <check-cmd> <pkg>...
+# One transaction first; if that fails, one package at a time so a single bad name can't block the rest.
+# DRY_RUN=1 only checks that each package exists (used to verify names in containers).
+try_install() {
+  cmd=$1 check=$2
+  shift 2
+  [ $# -gt 0 ] || return 0
+  if [ -n "${DRY_RUN:-}" ]; then
+    cmd=$check
+  elif $cmd "$@"; then
+    return 0
+  fi
+  for p in "$@"; do
+    $cmd "$p" >/dev/null 2>&1 || failed="$failed $p"
+  done
+}
+
+{{ if eq .pm "brew" -}}
+say "Installing Homebrew packages"
+# Newer Homebrew skips third-party taps until they're trusted.
+if [ -z "${DRY_RUN:-}" ]; then
+{{- range $section.taps }}
+  brew tap {{ . | squote }}
+  if brew trust --help >/dev/null 2>&1; then brew trust --tap {{ . | squote }}; fi
+{{- end }}
+fi
+bundle="brew bundle --no-upgrade --file=-"
+if [ -n "${DRY_RUN:-}" ]; then bundle="cat"; fi # dry run: just print the Brewfile
+$bundle <<'EOF' || failed="$failed (see brew bundle output)"
+{{ range $section.taps }}tap {{ . | quote }}
+{{ end -}}
+{{ range concat $pkgs $section.formulae }}brew {{ . | quote }}
+{{ end -}}
+{{ if .desktop -}}
+{{ range $section.casks }}cask {{ . | quote }}
+{{ end -}}
+{{ range $section.mas }}mas {{ .name | quote }}, id: {{ .id }}
+{{ end -}}
+{{ end -}}
+EOF
+
+{{- else if or (eq .pm "dnf") (eq .pm "el") }}
+if dnf --version 2>/dev/null | grep -q dnf5; then
+  sudo dnf install -y -q dnf5-plugins
+  addrepo() { sudo dnf config-manager addrepo --overwrite --from-repofile="$1"; }
+else
+  sudo dnf install -y -q dnf-plugins-core
+  addrepo() { sudo dnf config-manager --add-repo "$1"; }
+fi
+{{   if eq .pm "dnf" }}
+say "Enabling openh264, RPM Fusion and Terra"
+sudo dnf config-manager setopt fedora-cisco-openh264.enabled=1 2>/dev/null ||
+  sudo dnf config-manager --set-enabled fedora-cisco-openh264
+v=$(rpm -E %fedora)
+sudo dnf install -y -q \
+  "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$v.noarch.rpm" \
+  "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$v.noarch.rpm"
+# shellcheck disable=SC2016 # $releasever is a dnf variable
+sudo dnf install -y -q --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+# RPM Fusion's ffmpeg replaces Fedora's codec-limited ffmpeg-free.
+if rpm -q ffmpeg-free >/dev/null 2>&1; then sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing; fi
+{{-  else }}
+say "Enabling EPEL and CRB"
+sudo dnf install -y -q epel-release ||
+  sudo dnf install -y -q "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm"
+sudo crb enable
+{{-  end }}
+{{ range $section.repos }}addrepo {{ . | squote }}
+{{ end -}}
+{{ range $section.coprs }}sudo dnf copr enable -y {{ . | squote }}
+{{ end -}}
+dnf_check() { case $1 in @*) dnf group info "${1#@}" ;; *) dnf info "$1" ;; esac; }
+say "Installing dnf packages"
+try_install "sudo dnf install -y" dnf_check{{ range $pkgs }} {{ . | squote }}{{ end }}
+
+{{- else if eq .pm "apt" }}
+{{ if $section.repos -}}
+sudo install -d -m 0755 /etc/apt/keyrings
+{{   range $section.repos -}}
+{{     $kr := printf "/etc/apt/keyrings/%s.%s" .name (ternary "asc" "gpg" (hasSuffix ".asc" .key)) -}}
+curl -fsSL {{ .key | squote }} | sudo tee {{ $kr }} >/dev/null
+echo "deb [signed-by={{ $kr }}] {{ .url }} {{ get . "suite" | default "stable" }} {{ get . "components" | default "main" }}" | sudo tee /etc/apt/sources.list.d/{{ .name }}.list >/dev/null
+{{   end -}}
+{{ end -}}
+sudo apt-get update -q
+say "Installing apt packages"
+try_install "sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q" "apt-cache show"{{ range $pkgs }} {{ . | squote }}{{ end }}
+
+{{- else if eq .pm "pacman" }}
+say "Installing pacman packages"
+sudo pacman -Syu --noconfirm
+try_install "sudo pacman -S --needed --noconfirm" "pacman -Si"{{ range $pkgs }} {{ . | squote }}{{ end }}
+{{ if $section.aur -}}
+if command -v paru >/dev/null; then
+  try_install "paru -S --needed --noconfirm" "paru -Si"{{ range $section.aur }} {{ . | squote }}{{ end }}
+else
+  say "paru isn't installed; skipping AUR packages:{{ range $section.aur }} {{ . }}{{ end }}"
+fi
+{{ end -}}
+{{- end }}
+
+{{ if and (ne .pm "brew") .desktop .flatpak.apps -}}
+if command -v flatpak >/dev/null; then
+  say "Installing Flatpaks"
+  sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+  try_install "sudo flatpak install -y --noninteractive flathub" "flatpak remote-info flathub"{{ range .flatpak.apps }} {{ . | squote }}{{ end }}
+fi
+{{ end -}}
+
+if [ -n "$failed" ]; then
+  printf '\033[1;33mwarning: not installed:%s\033[0m\n' "$failed" >&2
+fi
+{{ end -}}

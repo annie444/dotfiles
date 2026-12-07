@@ -1,0 +1,10 @@
+{{- /* fisher plugins. Re-runs when fish-dots' fish_plugins changes. */ -}}
+#!/bin/sh
+# fish_plugins: {{ include "dot_config/external_fish/fish_plugins" | sha256sum }}
+set -eu
+{{ template "path.sh" }}
+if ! command -v fish >/dev/null; then
+  echo "warning: fish isn't installed; skipping fisher" >&2
+  exit 0
+fi
+fish -c 'type -q fisher; or curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source; fisher update'

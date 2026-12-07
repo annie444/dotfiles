@@ -1,10 +1,37 @@
+{{- /* Which package manager this host uses. "el" = RHEL/Rocky/Alma/CentOS (dnf, but EPEL instead of RPM Fusion/Terra). */ -}}
+{{- $pm := "" -}}
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   $pm = "brew" -}}
+{{- else if eq .chezmoi.os "linux" -}}
+{{-   $osr := get .chezmoi "osRelease" | default dict -}}
+{{-   $ids := splitList " " (printf "%s %s" (get $osr "id") (get $osr "idLike")) -}}
+{{-   if eq (index $ids 0) "fedora" -}}{{ $pm = "dnf" -}}
+{{-   else if or (has "rhel" $ids) (has "centos" $ids) (has "rocky" $ids) (has "almalinux" $ids) -}}{{ $pm = "el" -}}
+{{-   else if or (has "debian" $ids) (has "ubuntu" $ids) -}}{{ $pm = "apt" -}}
+{{-   else if has "arch" $ids -}}{{ $pm = "pacman" -}}
+{{-   end -}}
+{{- end -}}
+{{- if not $pm -}}
+{{-   fail (printf "unsupported OS/distro: %s %s (supported: macOS, Fedora, RHEL family, Debian/Ubuntu, Arch)" .chezmoi.os (get (get .chezmoi "osRelease" | default dict) "id")) -}}
+{{- end -}}
+
+{{- $email := promptStringOnce . "githubemail" "GitHub email" -}}
+{{- $fullName := promptStringOnce . "fullname" "Full name" -}}
+{{- $hosttype := promptChoiceOnce . "hosttype" "What host type is this" (list "work" "personal" "server" "device") -}}
+{{- $nic := promptStringOnce . "nic" "Primary network device" -}}
+{{- $sudo := promptBoolOnce . "sudo" "Do you have sudo on this machine" true -}}
+{{- $desktop := has $hosttype (list "work" "personal") -}}
+
 encryption = "age"
 [age]
-identity = "{{ .chezmoi.homeDir }}/key.txt" 
+identity = "{{ .chezmoi.homeDir }}/key.txt"
 recipient = "age182m4twx3hsj505dfgujjhtyxj5wx9du9ud8s9huw9lylvclzlakqm48pk9"
 
+# Runs before chezmoi reads the source state (i.e. before every command).
+# Exits immediately once ~/key.txt exists; otherwise installs 1Password and fetches the key.
 [hooks.read-source-state.pre]
-command = ".local/share/chezmoi/.install-password-manager.sh"
+command = "{{ .chezmoi.sourceDir }}/.bootstrap.sh"
+args = ["{{ $pm }}", "{{ $desktop }}", "{{ $sudo }}"]
 
 [git]
 autoCommit = true
@@ -15,12 +42,10 @@ commitMessageTemplateFile = ".chezmoitemplates/commit.tmpl"
 command = "nvim"
 
 [data]
-{{ $email := promptStringOnce . "email" "GitHub email" }}
 githubemail = {{ $email | quote }}
-{{ $fullName := promptStringOnce . "fullName" "Full name" }}
 fullname = {{ $fullName | quote }}
-{{ $choices :=  list "work" "personal" "server" "device" }}
-{{ $hosttype := promptChoiceOnce . "hosttype" "What host type is this" $choices }}
 hosttype = {{ $hosttype | quote }}
-{{ $nic := promptStringOnce . "nic" "Primary network device" }}
 nic = {{ $nic | quote }}
+sudo = {{ $sudo }}
+desktop = {{ $desktop }}
+pm = {{ $pm | quote }}
