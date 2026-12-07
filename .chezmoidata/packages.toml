@@ -137,7 +137,10 @@ libzip = { brew = false, dnf = "libzip-devel", apt = "libzip-dev" }
 oniguruma = { brew = false, dnf = "oniguruma-devel", apt = "libonig-dev" }
 gd = { brew = false, dnf = "gd-devel", apt = "libgd-dev" }
 libcurl = { brew = false, dnf = "libcurl-devel", apt = "libcurl4-openssl-dev", pacman = false }
-libcyaml = { only = ["dnf", "apt"], dnf = "libcyaml-devel", apt = "libcyaml-dev" }
+libcyaml = { only = [
+  "dnf",
+  "apt",
+], dnf = "libcyaml-devel", apt = "libcyaml-dev" }
 yaml-cpp = { brew = false, dnf = "yaml-cpp-devel", apt = "libyaml-cpp-dev" }
 protobuf-devel = { only = ["dnf", "apt"], apt = "libprotobuf-dev" }
 protobuf-c-devel = { only = ["dnf", "apt"], apt = "libprotobuf-c-dev" }
@@ -233,7 +236,6 @@ casks = [
   "balenaetcher",
   "breaktimer",
   "discord",
-  "docker-desktop",
   "finch",
   "firefox",
   "font-envy-code-r-nerd-font",
@@ -263,7 +265,6 @@ casks = [
   "obsidian",
   "pocket-casts",
   "postman",
-  "qbittorrent",
   "rustdesk",
   "signal",
   "slack",
