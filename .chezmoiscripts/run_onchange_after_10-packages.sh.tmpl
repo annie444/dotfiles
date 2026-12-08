@@ -65,11 +65,23 @@ say "Enabling openh264, RPM Fusion and Terra"
 sudo dnf config-manager setopt fedora-cisco-openh264.enabled=1 2>/dev/null ||
   sudo dnf config-manager --set-enabled fedora-cisco-openh264
 v=$(rpm -E %fedora)
-sudo dnf install -y -q \
-  "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$v.noarch.rpm" \
-  "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$v.noarch.rpm"
-# shellcheck disable=SC2016 # $releasever is a dnf variable
-sudo dnf install -y -q --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+if ! sudo dnf repolist --all | grep -q rpmfusion &>/dev/null; then
+  sudo dnf install -y -q \
+    "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$v.noarch.rpm" \
+    "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$v.noarch.rpm"
+else
+  for rfrepo in "rpmfusion-free" "rpmfusion-free-updates" "rpmfusion-nonfree" "rpmfusion-nonfree-nvidia-driver" "rpmfusion-nonfree-steam" "rpmfusion-nonfree-updates"; do
+    sudo dnf config-manager setopt "$rfrepo.enabled=1" 2>/dev/null ||
+      sudo dnf config-manager --set-enabled "$rfrepo"
+  done
+fi
+if ! sudo dnf repolist --all | grep -q terra &>/dev/null; then
+  # shellcheck disable=SC2016 # $releasever is a dnf variable
+  sudo dnf install -y -q --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
+else
+  sudo dnf config-manager setopt terra.enabled=1 2>/dev/null ||
+    sudo dnf config-manager --set-enabled terra
+fi
 # RPM Fusion's ffmpeg replaces Fedora's codec-limited ffmpeg-free.
 if rpm -q ffmpeg-free >/dev/null 2>&1; then sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing; fi
 {{-  else }}
