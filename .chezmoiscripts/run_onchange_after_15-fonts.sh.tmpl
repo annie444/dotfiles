@@ -1,7 +1,7 @@
 {{- /* Nerd Fonts on Linux desktops (macOS gets font casks). Re-runs when the font list or version changes. */ -}}
 {{- if and (eq .chezmoi.os "linux") .desktop -}}
-#!/bin/sh
-set -eu
+#!/bin/bash
+set -Eeu
 dir="$HOME/.local/share/fonts"
 mkdir -p "$dir"
 for font in{{ range .fonts.nerd }} {{ . }}{{ end }}; do

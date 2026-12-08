@@ -1,6 +1,7 @@
 {{- /* macOS defaults. Re-runs when either defaults file changes. */ -}}
 {{- if eq .chezmoi.os "darwin" -}}
 #!/bin/bash
+set -Eeu
 {{ include ".macos-settings.sh" }}
 {{ include ".finder-defaults.sh" }}
 {{ if and .sudo (eq .chezmoi.arch "arm64") -}}

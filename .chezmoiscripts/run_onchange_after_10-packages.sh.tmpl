@@ -5,8 +5,8 @@
 {{-   if hasPrefix "pkg " . }}{{ $pkgs = append $pkgs (trimPrefix "pkg " .) }}{{ end -}}
 {{- end -}}
 {{- $section := index . .pm | default dict -}}
-#!/bin/sh
-set -eu
+#!/bin/bash
+set -Eeu
 {{ template "path.sh" }}
 say() { printf '\033[1;35m==> %s\033[0m\n' "$*" >&2; }
 failed=""

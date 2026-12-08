@@ -1,7 +1,7 @@
 {{- /* Make fish the login shell. Needs root for /etc/shells, so it's skipped without sudo. */ -}}
 {{- if .sudo -}}
-#!/bin/sh
-set -eu
+#!/bin/bash
+set -Eeu
 {{ template "path.sh" }}
 fish=""
 for f in /opt/homebrew/bin/fish /usr/local/bin/fish /usr/bin/fish /bin/fish; do

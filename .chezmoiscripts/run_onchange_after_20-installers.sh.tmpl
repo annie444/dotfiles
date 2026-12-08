@@ -1,6 +1,6 @@
 {{- /* Tier 2: tools that install and update themselves. Each runs only if its command is missing. */ -}}
-#!/bin/sh
-set -eu
+#!/bin/bash
+set -Eeu
 {{ template "path.sh" }}
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT

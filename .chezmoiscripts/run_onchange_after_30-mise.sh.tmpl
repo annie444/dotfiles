@@ -3,10 +3,10 @@
 {{- range splitList "\n" (includeTemplate "resolve" .) -}}
 {{-   if hasPrefix "skip " . }}{{ $skipped = append $skipped (trimPrefix "skip " .) }}{{ end -}}
 {{- end -}}
-#!/bin/sh
+#!/bin/bash
 # mise config: {{ include "dot_config/mise/config.toml" | sha256sum }}
 # fallbacks:   {{ includeTemplate "fallbacks.toml" . | sha256sum }}
-set -eu
+set -Eeu
 {{ template "path.sh" }}
 if ! command -v mise >/dev/null; then
   echo "warning: mise isn't installed; skipping mise tools" >&2

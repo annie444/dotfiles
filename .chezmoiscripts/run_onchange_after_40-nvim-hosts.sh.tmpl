@@ -1,7 +1,7 @@
 {{- /* Neovim providers from mise runtimes. Re-runs when the mise config changes; `nvim-options -u` in fish refreshes by hand. */ -}}
-#!/bin/sh
+#!/bin/bash
 # mise config: {{ include "dot_config/mise/config.toml" | sha256sum }}
-set -eu
+set -Eeu
 {{ template "path.sh" }}
 if ! command -v mise >/dev/null; then
   echo "warning: mise isn't installed; skipping Neovim providers" >&2
