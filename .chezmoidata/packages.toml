@@ -123,8 +123,8 @@ subversion = {}
 dpkg = { only = ["brew", "dnf", "pacman"] }
 yasm = { brew = false }
 clang-format = { dnf = "git-clang-format", pacman = "clang" }
-protobuf = { dnf = "protobuf-compiler", apt = "protobuf-compiler", fallback = "aqua:protocolbuffers/protobuf/protoc" }
-protobuf-c = { dnf = "protobuf-c-compiler", apt = "protobuf-c-compiler" }
+protobuf = { dnf = "protobuf3-compiler", apt = "protobuf-compiler", fallback = "aqua:protocolbuffers/protobuf/protoc" }
+protobuf-c = { dnf = "protobuf3-c-compiler", apt = "protobuf-c-compiler" }
 
 # --- libraries (headers on Linux) --------------------------------------------
 # Build deps for mise's ruby (compiled from source): openssl, readline, zlib, libyaml, libffi.
@@ -142,8 +142,14 @@ libcyaml = { only = [
   "apt",
 ], dnf = "libcyaml-devel", apt = "libcyaml-dev" }
 yaml-cpp = { brew = false, dnf = "yaml-cpp-devel", apt = "libyaml-cpp-dev" }
-protobuf-devel = { only = ["dnf", "apt"], apt = "libprotobuf-dev" }
-protobuf-c-devel = { only = ["dnf", "apt"], apt = "libprotobuf-c-dev" }
+protobuf-devel = { only = [
+  "dnf",
+  "apt",
+], dnf = "protobuf3-devel", apt = "libprotobuf-dev" }
+protobuf-c-devel = { only = [
+  "dnf",
+  "apt",
+], dnf = "protobuf3-c-devel", apt = "libprotobuf-c-dev" }
 yasm-devel = { only = ["dnf"] }
 harfbuzz = { apt = "libharfbuzz-dev" }
 pango = { apt = "libpango1.0-dev" }
