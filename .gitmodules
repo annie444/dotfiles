@@ -22,3 +22,7 @@
 	path = dot_config/external_wezterm
 	url = https://github.com/annie444/wezterm-dots.git
 	branch = main
+[submodule "rex-nvim"]
+	path = dot_config/external_rex-nvim
+	url = https://github.com/emretuna/rex-nvim.git
+	branch = main
