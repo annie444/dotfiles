@@ -1,25 +1,102 @@
 -- Rex configuration, migrated from WezTerm (the base), tmux, zellij, Ghostty and kitty.
 -- Where sources disagreed on a key, the chosen one is written and the others are left out.
 
+-- Neovim first ----------------------------------------------------------------
+-- Keys bound with nvim_first go to Neovim while it is in the focused pane, and
+-- run the Rex action everywhere else.
+local terminal = "com.superlogical.terminal"
+local remote = { ssh = true, ["mosh-client"] = true }
+
+local function nvim_focused(ctx)
+	local proc = rex.block.call(terminal, "process", { block_id = ctx.block_id })
+	local fg = proc and proc.foreground
+	if not fg or (fg.argv0 or ""):sub(1, 1) == "-" then -- "-fish": at the login shell's prompt
+		return false
+	end
+	if fg.name == "nvim" then
+		return true
+	end
+	-- Rex can't see programs on the far side of ssh, so any full-screen one gets the key.
+	if remote[fg.name] then
+		local modes = rex.block.call(terminal, "modes", { block_id = ctx.block_id })
+		return modes ~= nil and modes.screen == "alternate"
+	end
+	-- "chezmoi edit" and "git commit" are the foreground process while nvim runs under them.
+	if ctx.server then
+		return false -- the pid belongs to another machine
+	end
+	local r = rex.exec({ "/usr/bin/pgrep", "-g", tostring(fg.pid), "-x", "nvim" }, { timeout = 1 })
+	return r ~= nil and r.ok
+end
+
+-- The app that pressed the key, or the connected app if Rex doesn't say.
+local function client_id(ctx)
+	if ctx.client_id then
+		return ctx.client_id
+	end
+	local list = rex.call("client.list")
+	for _, c in ipairs(list and list.clients or {}) do
+		if c.info and c.info.kind == "app" then
+			return c.client_id
+		end
+	end
+end
+
+local function nvim_first(key, action, args)
+	rex.bind(key, function(ctx)
+		if nvim_focused(ctx) then
+			return false
+		end
+		-- rex.client.perform from the docs is missing in Rex 1.0.1
+		local _, err = rex.call("client.perform", {
+			client_id = client_id(ctx),
+			session_id = ctx.session_id,
+			action = action,
+			args = args,
+			origin = "key",
+		})
+		if err ~= nil then
+			rex.log("warn", key .. ": " .. tostring(err))
+		end
+		return true
+	end)
+end
+
+-- A key that starts a sequence never reaches the terminal, so the two prefixes
+-- are modes instead: press the prefix, then a key. Escape cancels.
+rex.action({
+	name = "prefix_run",
+	title = "Leave the prefix and run an action",
+	args = { action = "string", args = "object?" },
+	run = function(ctx, args)
+		rex.client.queue("client.mode.exit_all")
+		rex.client.queue(args.action, args.args or {})
+	end,
+})
+rex.mode("leader", { exclusive = true })
+rex.mode("ctrl-a", { exclusive = true })
+nvim_first("ctrl+space", "client.mode.enter", { name = "leader" })
+nvim_first("ctrl+a", "client.mode.enter", { name = "ctrl-a" })
+
 -- WezTerm ---------------------------------------------------------------------
--- Leader: ctrl+space (shared with the tmux prefix below)
-rex.bind("f11", "client.window.fullscreen.toggle")
-rex.bind("ctrl+space>space", "pane.send_key", { key = "ctrl+space" })
-rex.bind("ctrl+space>h", "pane.focus", { direction = "left" })
-rex.bind("ctrl+space>l", "pane.focus", { direction = "right" })
-rex.bind("ctrl+space>k", "pane.focus", { direction = "up" })
-rex.bind("ctrl+space>j", "pane.focus", { direction = "down" })
-rex.bind("ctrl+space>shift+h", "pane.resize", { direction = "left", amount = 5 })
-rex.bind("ctrl+space>shift+l", "pane.resize", { direction = "right", amount = 5 })
-rex.bind("ctrl+space>shift+k", "pane.resize", { direction = "up", amount = 5 })
-rex.bind("ctrl+space>shift+j", "pane.resize", { direction = "down", amount = 5 })
-rex.bind("ctrl+space>-", "pane.split", { direction = "down" })
-rex.bind("ctrl+space>\\", "pane.split", { direction = "right" })
-rex.bind("ctrl+space>shift+;", "client.palette.toggle")
-rex.bind("ctrl+space>q", "pane.close")
-rex.bind("ctrl+space>v", "pane.copy_mode.enter")
-rex.bind("ctrl+space>x", "pane.copy_mode.enter")
-rex.bind("ctrl+space>f", "client.window.fullscreen.toggle")
+-- Leader: ctrl+space (shared with the tmux prefix below), as the mode "leader"
+nvim_first("f11", "client.window.fullscreen.toggle")
+rex.bind("leader/space", "prefix_run", { action = "pane.send_key", args = { key = "ctrl+space" } })
+rex.bind("leader/h", "prefix_run", { action = "pane.focus", args = { direction = "left" } })
+rex.bind("leader/l", "prefix_run", { action = "pane.focus", args = { direction = "right" } })
+rex.bind("leader/k", "prefix_run", { action = "pane.focus", args = { direction = "up" } })
+rex.bind("leader/j", "prefix_run", { action = "pane.focus", args = { direction = "down" } })
+rex.bind("leader/shift+h", "prefix_run", { action = "pane.resize", args = { direction = "left", amount = 5 } })
+rex.bind("leader/shift+l", "prefix_run", { action = "pane.resize", args = { direction = "right", amount = 5 } })
+rex.bind("leader/shift+k", "prefix_run", { action = "pane.resize", args = { direction = "up", amount = 5 } })
+rex.bind("leader/shift+j", "prefix_run", { action = "pane.resize", args = { direction = "down", amount = 5 } })
+rex.bind("leader/-", "prefix_run", { action = "pane.split", args = { direction = "down" } })
+rex.bind("leader/\\", "prefix_run", { action = "pane.split", args = { direction = "right" } })
+rex.bind("leader/shift+;", "prefix_run", { action = "client.palette.toggle" })
+rex.bind("leader/q", "prefix_run", { action = "pane.close" })
+rex.bind("leader/v", "prefix_run", { action = "pane.copy_mode.enter" })
+rex.bind("leader/x", "prefix_run", { action = "pane.copy_mode.enter" })
+rex.bind("leader/f", "prefix_run", { action = "client.window.fullscreen.toggle" })
 rex.bind("ctrl+shift+.", "client.tab.new")
 rex.bind("ctrl+shift+,", "client.tab.new")
 rex.bind("ctrl+shift+l", "client.tab.next")
@@ -32,8 +109,8 @@ rex.bind("ctrl+shift+f", "client.window.fullscreen.toggle")
 rex.bind("ctrl+-", "client.font.decrease")
 rex.bind("ctrl+=", "client.font.increase")
 rex.bind("ctrl+0", "client.font.reset")
-rex.bind("shift+pageup", "client.scroll.pages", { count = -1 })
-rex.bind("shift+pagedown", "client.scroll.pages", { count = 1 })
+nvim_first("shift+pageup", "client.scroll.pages", { count = -1 })
+nvim_first("shift+pagedown", "client.scroll.pages", { count = 1 })
 -- keys.lua passed 1-9 to the zero-based ActivateTab; here each number opens its own tab.
 rex.bind("ctrl+shift+1", "client.tab.goto", { index = 1 })
 rex.bind("ctrl+shift+2", "client.tab.goto", { index = 2 })
@@ -46,25 +123,25 @@ rex.bind("ctrl+shift+8", "client.tab.goto", { index = 8 })
 rex.bind("ctrl+shift+9", "client.tab.goto", { index = 9 })
 
 -- tmux ------------------------------------------------------------------------
-rex.bind("ctrl+space>ctrl+space", "pane.send_key", { key = "ctrl+space" })
-rex.bind("ctrl+space>c", "client.tab.new")
-rex.bind("ctrl+space>a", "client.tab.rename")
-rex.bind("ctrl+space>shift+a", "session.rename")
-rex.bind("alt+left", "pane.focus", { direction = "left" })
-rex.bind("alt+right", "pane.focus", { direction = "right" })
-rex.bind("alt+up", "pane.focus", { direction = "up" })
-rex.bind("alt+down", "pane.focus", { direction = "down" })
-rex.bind("ctrl+space>shift+`", "pane.split", { direction = "down" })
-rex.bind("ctrl+space>shift+d", "session.switch")
-rex.bind("ctrl+space>shift+-", "pane.split", { direction = "down" })
-rex.bind("ctrl+space>shift+\\", "pane.split", { direction = "right" })
-rex.bind("ctrl+space>'", "session.switch")
-rex.bind("ctrl+space>shift+'", "session.switch")
-rex.bind("ctrl+space>shift+c", "client.tab.new")
-rex.bind("ctrl+space>shift+r", "client.config.reload")
+rex.bind("leader/ctrl+space", "prefix_run", { action = "pane.send_key", args = { key = "ctrl+space" } })
+rex.bind("leader/c", "prefix_run", { action = "client.tab.new" })
+rex.bind("leader/a", "prefix_run", { action = "client.tab.rename" })
+rex.bind("leader/shift+a", "prefix_run", { action = "session.rename" })
+nvim_first("alt+left", "pane.focus", { direction = "left" })
+nvim_first("alt+right", "pane.focus", { direction = "right" })
+nvim_first("alt+up", "pane.focus", { direction = "up" })
+nvim_first("alt+down", "pane.focus", { direction = "down" })
+rex.bind("leader/shift+`", "prefix_run", { action = "pane.split", args = { direction = "down" } })
+rex.bind("leader/shift+d", "prefix_run", { action = "session.switch" })
+rex.bind("leader/shift+-", "prefix_run", { action = "pane.split", args = { direction = "down" } })
+rex.bind("leader/shift+\\", "prefix_run", { action = "pane.split", args = { direction = "right" } })
+rex.bind("leader/'", "prefix_run", { action = "session.switch" })
+rex.bind("leader/shift+'", "prefix_run", { action = "session.switch" })
+rex.bind("leader/shift+c", "prefix_run", { action = "client.tab.new" })
+rex.bind("leader/shift+r", "prefix_run", { action = "client.config.reload" })
 -- tmux's repeatable (bind -r) keys: enter with ctrl+space then r, leave with enter or escape
 rex.mode("repeat", { exclusive = true })
-rex.bind("ctrl+space>r", "client.mode.enter", { name = "repeat" })
+rex.bind("leader/r", "prefix_run", { action = "client.mode.enter", args = { name = "repeat" } })
 rex.bind("repeat/enter", "client.mode.exit")
 rex.bind("repeat/escape", "client.mode.exit")
 rex.bind("repeat/shift+j", "pane.move", { direction = "down" })
@@ -73,19 +150,22 @@ rex.bind("repeat/shift+k", "pane.move", { direction = "up" })
 -- Ghostty ---------------------------------------------------------------------
 rex.bind("ctrl+shift+r", "client.config.reload")
 rex.bind("ctrl+shift+backspace", "com.superlogical.terminal.clear")
-rex.bind("ctrl+a>n", "client.window.new")
-rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
+rex.bind("ctrl-a/n", "prefix_run", { action = "client.window.new" })
+rex.bind("ctrl-a/ctrl+a", "prefix_run", { action = "pane.send_key", args = { key = "ctrl+a" } })
 rex.bind("ctrl+shift+=", "client.font.increase")
 rex.bind("ctrl+shift+0", "client.font.reset")
 rex.bind("ctrl+shift+c", "pane.copy")
 rex.bind("ctrl+shift+v", "pane.paste")
 rex.bind("ctrl+shift+a", "pane.select_all")
-rex.bind("ctrl+shift+right", "client.tab.move", { direction = "forward" })
-rex.bind("ctrl+shift+left", "client.tab.move", { direction = "backward" })
-rex.bind("ctrl+\\", "pane.split", { direction = "right" })
+nvim_first("ctrl+shift+right", "client.tab.move", { direction = "forward" })
+-- Rex defaults, bound here only so that Neovim (multi-cursor) gets them first
+nvim_first("ctrl+shift+up", "client.tab.move", { direction = "backward" })
+nvim_first("ctrl+shift+down", "client.tab.move", { direction = "forward" })
+nvim_first("ctrl+shift+left", "client.tab.move", { direction = "backward" })
+nvim_first("ctrl+\\", "pane.split", { direction = "right" })
 
 -- kitty -----------------------------------------------------------------------
-rex.bind("alt+t", "pane.move_to_new_tab")
+nvim_first("alt+t", "pane.move_to_new_tab")
 rex.bind("ctrl+shift+-", "pane.split", { direction = "down" })
 rex.bind("ctrl+shift+\\", "pane.split", { direction = "right" })
 
@@ -117,20 +197,20 @@ for _, mode in ipairs(modes) do
 end
 
 -- Normal mode
-rex.bind("ctrl+g", "client.mode.enter", { name = "locked" })
-rex.bind("ctrl+p", "client.mode.enter", { name = "pane" })
-rex.bind("ctrl+t", "client.mode.enter", { name = "tab" })
-rex.bind("ctrl+n", "client.mode.enter", { name = "resize" })
-rex.bind("ctrl+h", "client.mode.enter", { name = "move" })
-rex.bind("ctrl+s", "client.mode.enter", { name = "scroll" })
-rex.bind("ctrl+b", "client.mode.enter", { name = "tmux" })
-rex.bind("alt+i", "client.tab.move", { direction = "backward" })
-rex.bind("alt+n", "pane.split", { direction = "auto" })
-rex.bind("alt+o", "client.tab.move", { direction = "forward" })
-rex.bind("alt+h", "pane.focus", { direction = "left" })
-rex.bind("alt+j", "pane.focus", { direction = "down" })
-rex.bind("alt+k", "pane.focus", { direction = "up" })
-rex.bind("alt+l", "pane.focus", { direction = "right" })
+nvim_first("ctrl+g", "client.mode.enter", { name = "locked" })
+nvim_first("ctrl+p", "client.mode.enter", { name = "pane" })
+nvim_first("ctrl+t", "client.mode.enter", { name = "tab" })
+nvim_first("ctrl+n", "client.mode.enter", { name = "resize" })
+nvim_first("ctrl+h", "client.mode.enter", { name = "move" })
+nvim_first("ctrl+s", "client.mode.enter", { name = "scroll" })
+nvim_first("ctrl+b", "client.mode.enter", { name = "tmux" })
+nvim_first("alt+i", "client.tab.move", { direction = "backward" })
+nvim_first("alt+n", "pane.split", { direction = "auto" })
+nvim_first("alt+o", "client.tab.move", { direction = "forward" })
+nvim_first("alt+h", "pane.focus", { direction = "left" })
+nvim_first("alt+j", "pane.focus", { direction = "down" })
+nvim_first("alt+k", "pane.focus", { direction = "up" })
+nvim_first("alt+l", "pane.focus", { direction = "right" })
 
 -- Locked mode: zellij's own keys go to the program. Not exclusive, or typing would stop.
 rex.bind("locked/ctrl+g", "client.mode.exit_all")
