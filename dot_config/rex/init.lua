@@ -88,8 +88,6 @@ rex.bind("ctrl+\\", "pane.split", { direction = "right" })
 rex.bind("alt+t", "pane.move_to_new_tab")
 rex.bind("ctrl+shift+-", "pane.split", { direction = "down" })
 rex.bind("ctrl+shift+\\", "pane.split", { direction = "right" })
-rex.bind("cmd+l", "pane.focus", { direction = "right" })
-rex.bind("cmd+j", "pane.focus", { direction = "up" })
 
 -- zellij ----------------------------------------------------------------------
 rex.action({
