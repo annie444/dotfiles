@@ -352,3 +352,9 @@ rex.bind("tmux/o", "pane.focus_next")
 rex.bind("tmux/p", "then_normal", { action = "client.tab.previous" })
 rex.bind("tmux/x", "then_normal", { action = "pane.close" })
 rex.bind("tmux/z", "then_normal", { action = "pane.zoom" })
+
+-- rex-nvim begin
+require("rex-nvim").setup{ root = "/Users/annieehler/.config/rex-nvim" }
+rex.bind("cmd+e", "rex_nvim_toggle", {})
+rex.bind("cmd+o", "rex_nvim_pick", {})
+-- rex-nvim end
