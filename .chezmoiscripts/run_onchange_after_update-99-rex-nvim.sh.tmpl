@@ -1,0 +1,10 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+# Submodule commit: {{ output "git" "-C" (joinPath .chezmoi.sourceDir "dot_config/external_rex-nvim") "rev-parse" "HEAD" | trim }}
+
+echo "Rex-nvim updated! Running build and setup..."
+
+pushd ~/.config/rex-nvim
+./install.sh
+popd
